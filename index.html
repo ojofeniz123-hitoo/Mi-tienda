@@ -302,6 +302,10 @@ html body .sw.open~.hero,html body .sw.open~.cattl,html body .sw.open~.band{disp
 html body .top h1{font-size:15px;white-space:nowrap}
 html body .top .eyebrow{font-size:9px;white-space:nowrap;letter-spacing:0}}
 html body .sheet .wa.pdf{background:var(--card);color:var(--ink);border:1px solid var(--line);margin-top:8px}
+html body .pc.out{opacity:.6}
+.pc.out .tag{align-self:flex-start;margin-top:6px;background:#a93226;color:#fff;border-radius:6px;padding:3px 8px;font-size:12px}
+.agot{grid-column:1/-1;width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.agot.on{background:#a93226;color:#fff}
 </style>
 </head>
 <body>
@@ -512,7 +516,7 @@ function renderList(){
     L.innerHTML=listHead(n,n===1?'resultado':'resultados')+(out||'<div class="empty">No se encontró “'+esc(query)+'”.</div>');
     return;
   }
-  var tot=data.categories.reduce(function(a,c){return a+c.products.length;},0);
+  var tot=data.categories.reduce(function(a,c){return a+c.products.filter(function(p){return !p.out;}).length;},0);
   var c=cat();
   if(!c){L.innerHTML='<div class="empty">No hay pestañas todavía.'+(admin?' Toca “＋ Pestaña” para crear la primera.':'')+'</div>';return;}
   L.innerHTML=listHead(tot,'disponibles')+(admin?catEditor(c):'')+section(c,c.products,admin,true);
@@ -524,6 +528,7 @@ function section(c,ps,edit,showAdd){
     (edit&&showAdd?'<button class="addp" data-act="addp">＋ Añadir producto</button>':'')+'</section>';
 }
 function row(c,p){
+  if(p.out)return '<article class="pc out"><div class="pn">'+esc(p.name)+'</div><span class="tag">Agotado</span></article>';
   var hasMain=p.price>0||c.porUnidad,hasU=p.unit>0||c.porUnidad;
   var price=p.price>0?'<span class="pp"><i>Bs</i>'+fmt(p.price)+'</span>':'<span class="pp ask">Consultar</span>';
   var sub='<div class="ps">'+(p.unit>0?esc(c.unitLabel||'Unidad')+': Bs '+fmt(p.unit):'')+'</div>';
@@ -533,6 +538,7 @@ function row(c,p){
 }
 function editRow(c,p){
   return '<div class="row edit" data-cat="'+c.id+'" data-id="'+p.id+'">'+
+    '<button class="agot'+(p.out?' on':'')+'" data-act="toggleout" data-pid="'+p.id+'">'+(p.out?'Agotado (tocar si ya hay)':'Marcar agotado')+'</button>'+
     '<input class="f-n" data-f="name" value="'+esc(p.name)+'" placeholder="Nombre del producto">'+
     '<label class="f"><span>Bs</span><input data-f="price" inputmode="decimal" value="'+(p.price>0?fmt(p.price):'')+'" placeholder="0"></label>'+
     '<label class="f"><span>'+esc(c.unitLabel||'Unidad')+'</span><input data-f="unit" inputmode="decimal" value="'+(p.unit>0?fmt(p.unit):'')+'" placeholder="—"></label>'+
@@ -615,6 +621,7 @@ document.addEventListener('click',function(e){
   if(act==='lock'){admin=false;render();toast('Edición bloqueada');return;}
   if(act==='opensearch'){var w=$('.sw');if(w.classList.toggle('open'))$('#q').focus();else{query='';$('#q').value='';renderTabs();renderList();}return;}
   if(act==='goprod'){$('#list').scrollIntoView({behavior:'smooth'});return;}
+  if(act==='toggleout'){var f=find(b.getAttribute('data-pid'));if(f){f.p.out=!f.p.out;if(f.p.out){delete cart[f.p.id];delete cart[f.p.id+':u'];}save();renderList();}return;}
   if(act==='tab'){active=b.getAttribute('data-id');query='';render();return;}
   if(act==='addcat'){
     var nc={id:uid(),name:'Nueva pestaña',emoji:'🛒',unitLabel:'Unidad',products:[]};
