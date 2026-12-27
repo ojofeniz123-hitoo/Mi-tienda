@@ -301,6 +301,7 @@ html body .sw.open~.hero,html body .sw.open~.cattl,html body .sw.open~.band{disp
 @media(max-width:420px){html body .tbtn .ib{width:36px;min-width:36px}
 html body .top h1{font-size:15px;white-space:nowrap}
 html body .top .eyebrow{font-size:9px;white-space:nowrap;letter-spacing:0}}
+html body .sheet .wa.pdf{background:var(--card);color:var(--ink);border:1px solid var(--line);margin-top:8px}
 </style>
 </head>
 <body>
@@ -382,11 +383,55 @@ function renderSheet(){
   $('#modal-root').innerHTML='<div class="scrim bottom" data-act="closesheet"><div class="sheet" role="dialog" aria-label="Tu pedido"><h3>🛒 Tu pedido</h3><div id="sItems"></div>'+
     '<label class="f wide"><span>'+(owner?'Nombre del cliente':'Tu nombre')+'</span><input id="custIn" value="'+esc(custName)+'" placeholder="(opcional)"></label>'+
     (owner?'<label class="f wide"><span>WhatsApp del cliente</span><input id="phoneIn" type="tel" inputmode="numeric" value="'+esc(custPhone)+'" placeholder="Ej. 70000000"></label><button class="wa" data-act="sendclient">Enviar al cliente</button>':'<button class="wa" data-act="send">Enviar pedido por WhatsApp</button>')+
+    '<button class="wa pdf" data-act="pdf">Compartir pedido en PDF</button>'+
     '<div class="sheet-links"><button data-act="clear">Vaciar pedido</button><button data-act="closenow">Seguir comprando</button></div></div></div>';
   renderSheetItems();
 }
 function closeSheet(){sheetOpen=false;$('#modal-root').innerHTML='';}
 function refresh(){renderList();renderCartBar();if(sheetOpen)renderSheetItems();}
+function sharePDF(){
+  var L=lines();if(!L.length)return;
+  var d=new Date(),p=function(n){return (n<10?'0':'')+n;},day=p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear(),hr=p(d.getHours())+':'+p(d.getMinutes());
+  var num=''+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+hr.replace(':','');
+  var dark='.07 .32 .35',teal='.25 .66 .68',pale='.91 .96 .97',blk='.1 .1 .1',c=[],pages=[];
+  var clean=function(t){return String(t).replace(/[^\x20-\x7e\xa0-\xff]/g,'').replace(/[\\()]/g,'\\$&');};
+  var box=function(x,y,w,h,col){c.push(col+' rg '+x+' '+y+' '+w+' '+h+' re f');};
+  var txt=function(t,x,y,z,bold,col){c.push('BT '+(col||blk)+' rg /F'+(bold?2:1)+' '+z+' Tf '+x+' '+y+' Td ('+clean(t)+') Tj ET');};
+  var right=function(t,x,y,z,bold){var w=0;String(t).split('').forEach(function(ch){w+=/[ ,.]/.test(ch)?.278:.556;});txt(t,(x-w*z).toFixed(1),y,z,bold);};
+  var line=function(y){box(40,y,515,.8,teal);};
+  var head=function(y){box(40,y,515,24,pale);txt('Producto',50,y+8,10,1);txt('Cant.',352,y+8,10,1);txt('Precio unit.',402,y+8,10,1);txt('Total',510,y+8,10,1);line(y);return y;};
+  box(0,752,595,90,pale);box(0,749,595,3,teal);
+  txt(data.title,40,800,24,1,dark);txt(data.subtitle,40,780,12);
+  txt('LISTA DE PEDIDO',40,710,24,1,dark);txt('Detalle del pedido',40,692,11);
+  box(360,678,195,54,pale);txt('Nº: '+num,372,712,10,1);txt('Fecha: '+day,372,698,10);txt('Hora: '+hr,372,684,10);
+  box(40,620,515,42,pale);txt('DATOS DEL CLIENTE',52,645,11,1,dark);txt('Cliente: '+(custName.trim()||'-')+(owner&&custPhone?'     Teléfono: '+custPhone:''),52,629,10);
+  var y=head(578);
+  L.forEach(function(l){
+    var words=String(l.name).split(' '),parts=[''];
+    words.forEach(function(w){var i=parts.length-1;if(parts[i]&&(parts[i]+' '+w).length>50)parts.push(w);else parts[i]+=(parts[i]?' ':'')+w;});
+    var h=Math.max(26,parts.length*13+12);
+    if(y-h<70){pages.push(c.join('\n'));c=[];y=head(780);}
+    y-=h;
+    parts.forEach(function(t,i){txt(t,50,y+h-17-i*13,10);});
+    txt(l.q,362,y+h-17,10);right(l.price?'Bs '+fmt(l.price):'Consultar',468,y+h-17,10);right(l.price?'Bs '+fmt(l.sub):'-',545,y+h-17,10,1);line(y);
+  });
+  box(360,y-40,195,30,pale);txt('TOTAL',372,y-30,12,1,dark);right('Bs '+fmt(total(L)),545,y-30,13,1);
+  if(L.some(function(l){return !l.price;}))txt('Faltan precios por confirmar.',40,y-30,10);
+  pages.push(c.join('\n'));
+  var o=['<</Type/Catalog/Pages 2 0 R>>','','<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>','<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>'],kids=[];
+  pages.forEach(function(t){var n=o.length+1;kids.push(n+' 0 R');
+    o.push('<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R/F2 4 0 R>>>>/Contents '+(n+1)+' 0 R>>','<</Length '+t.length+'>>stream\n'+t+'\nendstream');});
+  o[1]='<</Type/Pages/Count '+kids.length+'/Kids['+kids.join(' ')+']>>';
+  var pdf='%PDF-1.4\n',off=[];
+  o.forEach(function(b,i){off.push(pdf.length);pdf+=(i+1)+' 0 obj\n'+b+'\nendobj\n';});
+  var x=pdf.length;
+  pdf+='xref\n0 '+(o.length+1)+'\n0000000000 65535 f \n'+off.map(function(v){return ('000000000'+v).slice(-10)+' 00000 n \n';}).join('')+'trailer\n<</Size '+(o.length+1)+'/Root 1 0 R>>\nstartxref\n'+x+'\n%%EOF';
+  var bytes=new Uint8Array(pdf.length);for(var k=0;k<pdf.length;k++)bytes[k]=pdf.charCodeAt(k)&255;
+  var file=new File([bytes],'pedido.pdf',{type:'application/pdf'});
+  var down=function(){var a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.appendChild(a);a.click();a.remove();toast('PDF descargado: adjúntalo en WhatsApp');};
+  if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file],title:'Pedido'}).catch(function(e){if(e.name!=='AbortError')down();});
+  else down();
+}
 function sendOrder(toClient){
   var L=lines();if(!L.length)return;
   var num=wa();
@@ -563,6 +608,7 @@ document.addEventListener('click',function(e){
     refresh();return;
   }
   if(act==='clear'){cart={};closeSheet();refresh();return;}
+  if(act==='pdf'){sharePDF();return;}
   if(act==='send'){sendOrder();return;}
   if(act==='sendclient'){sendOrder(true);return;}
   if(act==='lockbtn'){if(admin){admin=false;render();toast('Edición bloqueada');}else openPin();return;}
