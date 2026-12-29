@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Agenda de contactos</title>
+<meta name="claude:search" content="Agenda de contactos en la que se agregan nombre, número y descripción. Permite buscar, editar, eliminar y abrir el chat de WhatsApp. Diseño tipo libreta telefónica.">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--fondo:#f3f2fb;--hoja:#fff;--tinta:#1c1a33;--suave:#6a6786;--campo:#f1f0f9;--acento:#5b46e0;--peligro:#c22a4a;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--fondo:#100f1c;--hoja:#1b1a2e;--tinta:#efeefc;--suave:#a5a2c4;--campo:#25233d;--acento:#8c7bff;--peligro:#ff8aa0;color-scheme:dark}}
+:root[data-theme=dark]{--fondo:#100f1c;--hoja:#1b1a2e;--tinta:#efeefc;--suave:#a5a2c4;--campo:#25233d;--acento:#8c7bff;--peligro:#ff8aa0;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.5 'Plus Jakarta Sans',system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:1rem}
+h1{margin:0 0 -1.5rem;padding:2rem 1.5rem 3.5rem;border-radius:28px;background:linear-gradient(135deg,#5b46e0,#a23fc4);color:#fff;font-size:2rem;line-height:1.15;font-weight:800}
+form,li{background:var(--hoja);border-radius:22px;box-shadow:0 10px 30px rgba(50,35,130,.12)}
+form{position:relative;margin:0 .6rem;padding:1.2rem;display:grid;gap:.8rem}
+label{display:grid;gap:.3rem;font-weight:600;font-size:.9rem;color:var(--suave)}
+input,textarea{font:inherit;font-size:1rem;color:var(--tinta);background:var(--campo);border:2px solid transparent;border-radius:14px;padding:.75rem .9rem;width:100%}
+input:focus,textarea:focus{border-color:var(--acento);outline:none}
+button,a.b{font:inherit;font-size:.9rem;font-weight:600;border:0;background:var(--campo);color:var(--tinta);border-radius:999px;padding:.55rem 1rem;cursor:pointer;text-decoration:none}
+button.p{padding:.85rem;font-size:1rem;background:linear-gradient(135deg,#5b46e0,#a23fc4);color:#fff}
+:focus-visible{outline:3px solid var(--acento);outline-offset:2px}
+#buscar{margin:1.5rem 0 .8rem;background:var(--hoja);border-radius:999px;padding-inline:1.2rem}
+ul{list-style:none;padding:0;margin:0}
+li{display:grid;grid-template-columns:auto 1fr;column-gap:.9rem;padding:1rem;margin-bottom:.8rem;overflow-wrap:anywhere}
+.av{width:3rem;height:3rem;border-radius:16px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:1.2rem}
+li strong{font-size:1.1rem}
+li p{margin:.3rem 0 0;color:var(--suave);white-space:pre-wrap}
+.acc{grid-column:1/-1;display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.8rem}
+a.b{background:var(--acento);color:#fff}
+.del{color:var(--peligro)}
+#aviso{color:var(--suave);text-align:center}
+[hidden]{display:none!important}
+#compartir{width:100%}#estado{color:var(--suave);text-align:center}
+#pinf{margin:0 0 1rem}h1[contenteditable=true]{outline:2px dashed #fff;outline-offset:-10px}
+a.wa{font-size:.9rem;font-weight:600;border-radius:999px;padding:.55rem 1rem;background:#0b7a43;color:#fff;text-decoration:none}
+#login{max-width:22rem;margin:18vh auto 0;width:calc(100% - 2rem)}#login h2{margin:0;text-align:center}#error{margin:0;text-align:center;color:var(--peligro)}
+</style>
+</head>
+<body>
+<form id="login">
+  <h2>Iniciar sesión</h2>
+  <label>Usuario<input id="usuario" autocomplete="username" autocapitalize="none" required></label>
+  <label>Contraseña<input id="clave" type="password" inputmode="numeric" autocomplete="current-password" required></label>
+  <button class="p">Entrar</button>
+  <p id="error" role="alert"></p>
+</form>
+<main hidden>
+<h1>Agenda de contactos</h1>
+<form id="f">
+  <label>Nombre<input id="nombre" required></label>
+  <label>Número<input id="numero" type="tel" required></label>
+  <label>Descripción<textarea id="desc" rows="2"></textarea></label>
+  <button class="p" id="guardar">Agregar contacto</button>
+  <button type="button" id="cancelar" hidden>Cancelar edición</button>
+</form>
+<input id="buscar" type="search" placeholder="Buscar contacto" aria-label="Buscar contacto">
+<p id="aviso" role="status"></p>
+<form id="pinf">
+  <label id="pinl">Código para editar<input id="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+  <button id="modo">Desbloquear edición</button>
+</form>
+<ul id="lista"></ul>
+<button type="button" class="p" id="compartir">Compartir en PDF</button>
+<p id="estado" role="status"></p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),K='agenda-contactos';
+$('login').onsubmit=e=>{
+  e.preventDefault();
+  if($('usuario').value.trim().toLowerCase()==='karumen'&&$('clave').value==='0202'){
+    $('login').hidden=true;document.querySelector('main').hidden=false;
+  }else{$('clave').value='';$('error').textContent='Usuario o contraseña incorrectos.'}
+};
+let datos=[],editando=null,borrando=null,fallo=false,libre=false;
+try{datos=JSON.parse(localStorage.getItem(K))||[]}catch(e){}
+function guardar(){try{localStorage.setItem(K,JSON.stringify(datos));fallo=false}catch(e){fallo=true}}
+function el(t,txt,c){const e=document.createElement(t);if(txt)e.textContent=txt;if(c)e.className=c;return e}
+function pintar(){
+  const q=$('buscar').value.toLowerCase();
+  const ver=datos.filter(c=>(c.n+' '+c.t+' '+c.d).toLowerCase().includes(q)).sort((a,b)=>a.n.localeCompare(b.n));
+  $('lista').replaceChildren(...ver.map(c=>{
+    const li=el('li'),acc=el('div','','acc');
+    const ed=el('button','Editar'),x=el('button',borrando===c.id?'Confirmar eliminación':'Eliminar','del');
+    ed.onclick=()=>{editando=c.id;$('nombre').value=c.n;$('numero').value=c.t;$('desc').value=c.d;$('guardar').textContent='Guardar cambios';$('cancelar').hidden=false;$('nombre').focus();scrollTo(0,0)};
+    x.onclick=()=>{if(borrando!==c.id){borrando=c.id;return pintar()}datos=datos.filter(o=>o.id!==c.id);if(editando===c.id)limpiar();guardar();pintar()};
+    const wa=el('a','WhatsApp','wa');
+    let num=c.t.replace(/\D/g,'').replace(/^00/,'');
+    if(num.length===8)num='591'+num;
+    wa.href='https://wa.me/'+num;wa.target='_blank';wa.rel='noopener';
+    acc.append(wa,ed,x);
+    const av=el('span',[...c.n][0].toUpperCase(),'av'),info=el('div');
+    av.style.background=`hsl(${[...c.n].reduce((h,l)=>h+l.codePointAt(0),0)*47%360} 55% 42%)`;
+    info.append(el('strong',c.n),el('div',c.t),el('p',c.d));
+    if(!libre){ed.hidden=x.hidden=true}
+    li.append(av,info,acc);
+    return li}));
+  $('aviso').textContent=fallo?'No se pudo guardar en este navegador.':!datos.length?'Aún no hay contactos. Agrega el primero arriba.':!ver.length?'Ningún contacto coincide con la búsqueda.':'';
+}
+function limpiar(){editando=null;$('f').reset();$('guardar').textContent='Agregar contacto';$('cancelar').hidden=true}
+$('f').onsubmit=e=>{
+  e.preventDefault();
+  const c={id:editando||Date.now(),n:$('nombre').value.trim(),t:$('numero').value.trim(),d:$('desc').value.trim()};
+  if(!c.n||!c.t)return;
+  datos=datos.filter(o=>o.id!==c.id).concat(c);
+  guardar();limpiar();pintar();
+};
+$('cancelar').onclick=limpiar;
+$('buscar').oninput=pintar;
+const h1=document.querySelector('h1'),TK=K+'-titulo',TITULO=h1.textContent;
+try{h1.textContent=localStorage.getItem(TK)||TITULO}catch(e){}
+h1.oninput=()=>{try{localStorage.setItem(TK,h1.textContent)}catch(e){}};
+function modo(v){
+  libre=v;borrando=null;if(!v){limpiar();if(!h1.textContent.trim()){h1.textContent=TITULO;h1.oninput()}}
+  h1.contentEditable=v;$('pinl').hidden=v;$('pin').value='';
+  $('modo').textContent=v?'Bloquear edición':'Desbloquear edición';
+  pintar();
+}
+$('pinf').onsubmit=e=>{
+  e.preventDefault();
+  if(libre)return modo(false);
+  if($('pin').value==='0202'){$('estado').textContent='';modo(true)}
+  else{$('pin').value='';$('pin').placeholder='Código incorrecto'}
+};
+pintar();
+
+let descargas=null;
+if(window.claude?.use)claude.use('downloads').then(d=>descargas=d).catch(()=>{});
+function crearPDF(){
+  const doc=new jspdf.jsPDF();let y=20;
+  const escribir=(txt,tam,estilo)=>{
+    doc.setFont('helvetica',estilo).setFontSize(tam);
+    for(const l of doc.splitTextToSize(txt,180)){if(y>282){doc.addPage();y=20}doc.text(l,15,y);y+=tam*.5}
+  };
+  escribir('Agenda de contactos ('+datos.length+')',18,'bold');y+=4;
+  [...datos].sort((a,b)=>a.n.localeCompare(b.n)).forEach(c=>{
+    escribir(c.n,13,'bold');escribir(c.t,11,'normal');if(c.d)escribir(c.d,11,'normal');y+=5});
+  return doc;
+}
+$('compartir').onclick=async()=>{
+  const decir=t=>$('estado').textContent=t,nombre='contactos.pdf';
+  decir('');
+  if(!datos.length)return decir('Agrega al menos un contacto para compartir.');
+  if(!window.jspdf)return decir('No se pudo cargar el generador de PDF. Revisa tu conexión.');
+  const doc=crearPDF(),blob=doc.output('blob'),file=new File([blob],nombre,{type:'application/pdf'});
+  if(navigator.canShare?.({files:[file]})){
+    try{await navigator.share({files:[file],title:'Mis contactos'});return}
+    catch(e){if(e.name==='AbortError')return}
+  }
+  try{
+    if(descargas)await descargas.save({filename:nombre,data:blob});else doc.save(nombre);
+    decir('PDF generado. Si se guardó en tu teléfono, compártelo desde Descargas.');
+  }catch(e){decir('No se pudo guardar el PDF. Vuelve a intentarlo.')}
+};
+</script>
+</body>
+</html>
